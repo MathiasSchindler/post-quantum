@@ -1,0 +1,73 @@
+diff --git a/net/quic/quic_session_pool.cc b/net/quic/quic_session_pool.cc
+--- a/net/quic/quic_session_pool.cc
++++ b/net/quic/quic_session_pool.cc
+@@ -592,12 +592,13 @@
+-  config_.set_preferred_groups(
+-      quic_session_pool_->ssl_config_service_->GetSSLContextConfig()
+-          .GetSupportedGroups());
++  const auto ssl_config =
++      quic_session_pool_->ssl_config_service_->GetSSLContextConfig();
++  config_.set_preferred_groups(ssl_config.GetSupportedGroups());
+   if (std::vector<uint16_t> client_key_shares =
+-          quic_session_pool_->ssl_config_service_->GetSSLContextConfig()
+-              .GetSupportedGroups(/*key_shares_only=*/true);
++          ssl_config.GetSupportedGroups(/*key_shares_only=*/true);
+       !client_key_shares.empty()) {
+     config_.set_client_key_shares(std::move(client_key_shares));
+   }
+-  if (quic_session_pool_->ssl_config_service_->GetSSLContextConfig()
+-          .tls13_cipher_prefer_aes_256) {
++  if (ssl_config.strict_cnsa2_lab) {
++    config_.set_tls_signature_algorithms("mldsa87");
++  }
++  if (ssl_config.tls13_cipher_prefer_aes_256) {
+     config_.set_ssl_compliance_policy(ssl_compliance_policy_cnsa_202407);
+diff --git a/net/socket/ssl_client_socket_impl.cc b/net/socket/ssl_client_socket_impl.cc
+--- a/net/socket/ssl_client_socket_impl.cc
++++ b/net/socket/ssl_client_socket_impl.cc
+@@ -804,8 +804,12 @@
+       SSL_SIGN_RSA_PSS_RSAE_SHA512,
+       SSL_SIGN_RSA_PKCS1_SHA512,
+   };
+-  if (!SSL_set_verify_algorithm_prefs(ssl_.get(), kVerifyPrefs,
+-                                      std::size(kVerifyPrefs))) {
++  static const uint16_t kStrictCnsa2VerifyPrefs[] = {SSL_SIGN_ML_DSA_87};
++  const bool strict_cnsa2_lab = context_->config().strict_cnsa2_lab;
++  if (!SSL_set_verify_algorithm_prefs(
++          ssl_.get(), strict_cnsa2_lab ? kStrictCnsa2VerifyPrefs : kVerifyPrefs,
++          strict_cnsa2_lab ? std::size(kStrictCnsa2VerifyPrefs)
++                           : std::size(kVerifyPrefs))) {
+     return ERR_UNEXPECTED;
+   }
+ 
+diff --git a/net/ssl/ssl_config_service.h b/net/ssl/ssl_config_service.h
+--- a/net/ssl/ssl_config_service.h
++++ b/net/ssl/ssl_config_service.h
+@@ -95,6 +95,9 @@
+   // This configures a compliance policy that sets the cipher order for
+   // TLS 1.3 to prefer AES-256-GCM over AES-128-GCM over ChaCha20-Poly1305.
+   bool tls13_cipher_prefer_aes_256 = false;
++
++  // This experimental build tightens the explicitly selected CNSA2 preset.
++  bool strict_cnsa2_lab = false;
+ 
+   // Ordered list of NamedGroups that are supported, used to configure
+   // supported_groups and key_share. Set to `kDefaultSSLSupportedGroups` by
+diff --git a/services/network/ssl_config_type_converter.cc b/services/network/ssl_config_type_converter.cc
+--- a/services/network/ssl_config_type_converter.cc
++++ b/services/network/ssl_config_type_converter.cc
+@@ -45,12 +45,9 @@
+       // default list.
+       break;
+     case network::mojom::SSLNamedGroupsPreset::kCnsa2:
++      net_config.strict_cnsa2_lab = true;
+       net_config.supported_named_groups = {
+-          {.group_id = SSL_GROUP_MLKEM1024, .send_key_share = false},
+-          {.group_id = SSL_GROUP_X25519_MLKEM768, .send_key_share = true},
+-          {.group_id = SSL_GROUP_SECP384R1, .send_key_share = false},
+-          {.group_id = SSL_GROUP_SECP256R1, .send_key_share = false},
+-          {.group_id = SSL_GROUP_X25519, .send_key_share = true},
++          {.group_id = SSL_GROUP_MLKEM1024, .send_key_share = true},
+       };
+       break;
+   }
