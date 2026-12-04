@@ -47,27 +47,9 @@ version=$("$clang" --version)
 
 build=$PWD/.build/macos-arm64
 mkdir -p "$build"
-greenfield_rev=e548848b6106c45a24fc2f78499490ba98dac31f
-newos_rev=710b48414a0a31c305060284ab720cd362eca30f
-greenfield=$build/greenfield-$greenfield_rev
-newos=$build/newos-$newos_rev
-
-fetch_source() {
-    local name=$1 revision=$2 dir=$3
-    [[ ! -f $dir/.source-ready ]] || return 0
-    mkdir -p "$dir"
-    timeout 90 gh api "repos/MathiasSchindler/$name/tarball/$revision" > "$dir/source.tar.gz"
-    tar -xzf "$dir/source.tar.gz" --strip-components=1 -C "$dir"
-    rm -f "$dir/source.tar.gz"
-    touch "$dir/.source-ready"
-}
-
-fetch_source greenfield "$greenfield_rev" "$greenfield"
-fetch_source newos "$newos_rev" "$newos"
-seed=$newos/build/host-macos-aarch64/linker
-timeout 180 make -C "$newos" CC="$clang" build/host-macos-aarch64/linker
-linker=$greenfield/build/macos/aarch64/linker/linker
-timeout 120 make -C "$greenfield" CC="$clang" BOOTSTRAP_LINKER="$seed" bootstrap-linker
+greenfield=$PWD/src/linker/greenfield
+linker=$build/linker/linker
+timeout 180 make -C src/linker CC="$clang" BUILD="$build/linker"
 
 flags=(--target=arm64-apple-macos14 -march=armv8-a+crypto -std=c11 -O2 -ffreestanding -fno-builtin -fPIE
        -fvisibility=hidden -fstack-protector-strong -fno-unwind-tables
@@ -173,7 +155,7 @@ fi
 if ! $asan; then
     CC="$clang" LLVM_LINK="$llvm/llvm-link" LLVM_OPT="$llvm/opt" LLVM_NM="$llvm/llvm-nm" \
         LTO_NATIVE_OBJECTS="$objects/start.o" LTO_CFLAGS="${flags[*]}" PGO=off \
-        timeout 30 sh "$greenfield/src/linker/lto.sh" "$objects/program.lto.o" O2 "${bitcode[@]}"
+        timeout 30 sh "$greenfield/lto.sh" "$objects/program.lto.o" O2 "${bitcode[@]}"
     timeout 15 "$linker" -o "$build/$name-lto" "$objects/start.o" "$objects/program.lto.o"
     binaries+=("$build/$name-lto")
 elif [[ $name != fuzz-asan ]]; then
@@ -202,7 +184,7 @@ asan_fault() {
 }
 
 for binary in "${binaries[@]}"; do
-    sh "$greenfield/src/tools/audit_macos.sh" "$binary"
+    sh "$greenfield/audit_macos.sh" "$binary"
     libraries=$(otool -L "$binary")
     [[ $libraries == "$binary:" ]] || die "explicit dynamic dependencies: $libraries"
     undefined=$(nm -u "$binary")

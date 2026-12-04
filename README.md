@@ -19,7 +19,7 @@ The strict profile targets [CNSA 2.0 TLS draft revision 06](https://datatracker.
 
 ## Run locally
 
-The native build currently checks for **Apple Silicon macOS build `26B131`**. It needs Apple's Command Line Tools, GNU `timeout` on `PATH`, and LLVM **23.1.6** (`LLVM_BIN` overrides the LLVM tool directory). On the first build, `gh` needs authenticated access to fetch the pinned Greenfield and NewOS linker sources. The lab tests also need Python 3 and **OpenSSL 3.5.9 with QUIC support**. Set `OPENSSL` to the executable if it is not at the default Homebrew path and `OPENSSL_ROOT` if its headers and libraries are elsewhere.
+The native build currently checks for **Apple Silicon macOS build `26B131`**. It needs Apple's Command Line Tools, GNU `timeout` on `PATH`, and LLVM **23.1.6** (`LLVM_BIN` overrides the LLVM tool directory). The CC0 Greenfield and NewOS linker sources are included in [src/linker/](./src/linker/); bootstrapping the native linker requires no downloads, `gh`, or repository access. The lab tests also need Python 3 and **OpenSSL 3.5.9 with QUIC support**. Set `OPENSSL` to the executable if it is not at the default Homebrew path and `OPENSSL_ROOT` if its headers and libraries are elsewhere.
 
 Native C builds use strong stack protection with a kernel-seeded, project-owned canary and failure handler, without libc. `make hardening-check` tests canary detection and recoverable I/O failure isolation in normal and LTO builds. See the [runtime reference](./specifications/overview.md#runtime-and-credentials) for the failure policy and limits.
 
@@ -32,8 +32,6 @@ make milestone6
 ```
 
 This builds the normal and LTO binaries, creates a temporary lab CA, leaf and certificate revocation list (CRL), and tests HTTP/1.1 and HTTP/3 interoperability on loopback with an OpenSSL-based peer. It cleans up the temporary credentials on exit and does not change system trust. Use `make milestone5` for the TCP HTTPS checks alone.
-
-A fresh native build needs an authenticated `gh` session with access to the private `greenfield` linker repository. A public clone of this project alone does not grant that access.
 
 ### Start the server with your own lab credentials
 
@@ -130,6 +128,7 @@ Limits:
 | Path | Contents |
 | --- | --- |
 | [src/server/](./src/server/) | Server entry point, TLS handshake and TCP records, QUIC packet handling and recovery, HTTP/1.1 and HTTP/3 handlers. |
+| [src/linker/](./src/linker/) | Vendored CC0 linker sources and local bootstrap rules, including the LTO driver and Mach-O audit helper. |
 | [src/shared/](./src/shared/) | Arena allocator, I/O interfaces, and bounded connection runtime. |
 | [src/shared/arch/](./src/shared/arch/) | Platform interfaces, macOS arm64 startup, syscalls, clocks, entropy and hardware AES/GHASH; portable AES/GHASH reference backend. |
 | [src/shared/crypto/](./src/shared/crypto/) | Portable cryptographic logic, including ML-KEM, ML-DSA, AES-GCM orchestration, SHA-384, Keccak, and the hybrid profile's elliptic-curve operations. |
