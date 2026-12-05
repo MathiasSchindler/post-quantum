@@ -35,7 +35,7 @@ The [QUIC transport](../src/server/quic.h) validates a short-lived, address- and
 ## Runtime and credentials
 
 The native build bootstraps its linker from the vendored CC0
-[Greenfield and NewOS source subsets](../src/linker/README.md). Linker bootstrapping
+[Greenfield source subset](../src/linker/README.md). Linker bootstrapping
 does not download sources or require authenticated access to another repository.
 
 The [TLS handshake engine](../src/server/tls.h) serves both transports. The [TCP adapter](../src/server/tls_tcp.h) owns record framing, partial writes and TLS `KeyUpdate`; QUIC carries raw TLS handshake messages in CRYPTO frames and manages its own packet key phases. Application requests are processed only after the client `Finished` verifies. The TCP record layer limits usage to 2^24 records per traffic key.

@@ -19,7 +19,7 @@ The strict profile targets [CNSA 2.0 TLS draft revision 06](https://datatracker.
 
 ## Run locally
 
-The native build currently checks for **Apple Silicon macOS build `26B131`**. It needs Apple's Command Line Tools, GNU `timeout` on `PATH`, and LLVM **23.1.6** (`LLVM_BIN` overrides the LLVM tool directory). The CC0 Greenfield and NewOS linker sources are included in [src/linker/](./src/linker/); bootstrapping the native linker requires no downloads, `gh`, or repository access. The lab tests also need Python 3 and **OpenSSL 3.5.9 with QUIC support**. Set `OPENSSL` to the executable if it is not at the default Homebrew path and `OPENSSL_ROOT` if its headers and libraries are elsewhere.
+The native build currently checks for **Apple Silicon macOS build `26B131`**. It needs Apple's Command Line Tools, GNU `timeout` on `PATH`, and LLVM **23.1.6** (`LLVM_BIN` overrides the LLVM tool directory). The CC0 Greenfield linker sources are included in [src/linker/](./src/linker/); bootstrapping the native linker requires no downloads, `gh`, or repository access. The lab tests also need Python 3 and **OpenSSL 3.5.9 with QUIC support**. Set `OPENSSL` to the executable if it is not at the default Homebrew path and `OPENSSL_ROOT` if its headers and libraries are elsewhere.
 
 Native C builds use strong stack protection with a kernel-seeded, project-owned canary and failure handler, without libc. `make hardening-check` tests canary detection and recoverable I/O failure isolation in normal and LTO builds. See the [runtime reference](./specifications/overview.md#runtime-and-credentials) for the failure policy and limits.
 
